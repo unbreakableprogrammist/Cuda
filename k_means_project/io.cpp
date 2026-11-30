@@ -6,6 +6,17 @@
 #include <cstring>
 
 // funkcja ktora printuje gdy uzytkownik zle wywolal program
+void printUsage(const char* prog_name) {
+    printf("Poprawne wywolanie:\n");
+    printf("  %s data_format computation_method input_file output_file\n\n", prog_name);
+    printf("Parametry (wszystkie obowiazkowe, wielkosc liter ma znaczenie):\n");
+    printf("  data_format        : txt | bin\n");
+    printf("  computation_method : cpu | gpu1 | gpu2\n");
+    printf("  input_file         : sciezka do pliku wejsciowego\n");
+    printf("  output_file        : sciezka do pliku wynikowego\n");
+}
+
+// sparsuj wejscie i wypelnij strukture Config, zwraca true jesli wszystko ok, false jesli blad
 bool parseArgs(int argc, char** argv, Config& cfg) {
     if (argc != 5) {
         fprintf(stderr, "Blad: niepoprawna liczba argumentow (podano %d, wymagane 4).\n\n", argc - 1);
