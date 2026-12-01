@@ -1,7 +1,7 @@
 NVCC = nvcc
-CXXFLAGS = -O3 -std=c++17
+CXXFLAGS = -O3 -std=c++17 -arch=native
 TARGET = KMeans
-SRCS = main.cu io.cpp cpu.cpp
+SRCS = main.cu io.cpp cpu.cpp gpu1.cu
 
 .PHONY: all clean
 

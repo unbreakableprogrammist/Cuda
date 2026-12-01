@@ -32,8 +32,8 @@ int main(int argc, char** argv) {
             runCPU(ds);
             break;
         case Method::gpu1:
-            fprintf(stderr, "Blad: tryb gpu1 nie jest jeszcze zaimplementowany.\n");
-            return 1;
+            runGPU1(ds);
+            break;
         case Method::gpu2:
             fprintf(stderr, "Blad: tryb gpu2 nie jest jeszcze zaimplementowany.\n");
             return 1;

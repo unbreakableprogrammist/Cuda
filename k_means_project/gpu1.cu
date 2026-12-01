@@ -5,9 +5,8 @@
 #include <cstdio>
 #include <cstdlib>
 #include <vector>
+using namespace std;
 
-constexpr int MAX_K = 20;
-constexpr int MAX_D = 20;
 
 // Tablica w pamieci stalej karty (widoczna dla kernela, zapisywalna tylko z CPU)
 __constant__ double c_centroids[MAX_K * MAX_D];
@@ -23,6 +22,86 @@ __constant__ double c_centroids[MAX_K * MAX_D];
         }                                                                     \
     } while (0)
 
+
+
+__global__ void kmeansKernel(const double* __restrict__ points, int* __restrict__ labels,
+    double* __restrict__ g_sums, int* __restrict__ g_counts, int* __restrict__ g_changes, int N, int d, int k){
+        
+        // pamiec wpoldzielona dla wszystkich watkow w bloku
+        __shared__ double s_sums[MAX_K * MAX_D];
+        __shared__ int s_counts[MAX_K];
+        __shared__ int s_changes;
+
+        // zerowanie pamieci wspoldzielonej przed praca
+        for (int j = threadIdx.x; j < k * d; j += blockDim.x) {
+            s_sums[j] = 0.0;
+        }
+        if (threadIdx.x < k) {
+            s_counts[threadIdx.x] = 0;
+        }
+        if (threadIdx.x == 0) {
+            s_changes = 0;
+        }
+        __syncthreads();
+
+        // blockIdx.x - indeks bloku w siatce
+        // blockDim.x - liczba watkow w bloku 
+        // threadIdx.x - indeks watku w bloku
+        int idx = blockIdx.x * blockDim.x + threadIdx.x; // globalny indeks watku
+        int stride = blockDim.x * gridDim.x;             // liczba watkow na calej karcie (gridDim.x - liczba blokow razy ile watkow w bloku)
+        int local_changes = 0;                           // prywatny licznik zmian watku
+
+        // petla skacze i bierze nowa pule punktow 
+        for (int i = idx; i < N; i += stride) {
+            double minDist = DBL_MAX; // minimalna odleglosc do najblizszego centroidu
+            int bestCluster = 0;      // indeks najblizszego centroidu
+            for (int c = 0; c < k; ++c) {
+                double dist = 0.0;
+                for (int dim = 0; dim < d; ++dim) {
+                    double diff = points[static_cast<size_t>(dim) * N + i] - c_centroids[static_cast<size_t>(c) * d + dim];
+                    dist += diff * diff;
+                }
+                if (dist < minDist) {
+                    minDist = dist;
+                    bestCluster = c;
+                }
+            }
+
+            // zapisanie najlepszego centroidu dla tego punktu
+            if (bestCluster != labels[i]) {
+                local_changes += 1;
+                labels[i] = bestCluster;
+            }
+
+            // dodanie punktu do lokalnych sum bloku
+            atomicAdd(&s_counts[bestCluster], 1);
+            for (int dim = 0; dim < d; ++dim) {
+                atomicAdd(&s_sums[static_cast<size_t>(bestCluster) * d + dim], points[static_cast<size_t>(dim) * N + i]);
+            }
+        }
+        if (local_changes > 0) {
+            atomicAdd(&s_changes, local_changes);
+        }
+        // synchronizujemy zeby wszystkie watki w bloku zakonczyly swoje obliczenia i zapisaly wyniki do pamieci wspoldzielonej
+        __syncthreads();
+
+        // zrzut wynikow bloku do pamieci globalnej 
+        // j ty watek w bloku przerzuca j-ty element sumy do pamieci globalnej
+        for (int j = threadIdx.x; j < k * d; j += blockDim.x) {
+            if (s_sums[j] != 0.0) {
+                atomicAdd(&g_sums[j], s_sums[j]);
+            }
+        }
+        // teraz w s_counts jest maks 20 miejsc wiec po prostu jesli nasz watek ma indeks < k to dodaje licznik do pamieci globalnej 
+        if (threadIdx.x < k && s_counts[threadIdx.x] > 0) {
+            atomicAdd(&g_counts[threadIdx.x], s_counts[threadIdx.x]);
+        }
+        // i tylko zerowy watek dodaje licznik zmian do pamieci globalnej jesli byly jakies zmiany w tym bloku
+        if (threadIdx.x == 0 && s_changes > 0) {
+            atomicAdd(g_changes, s_changes);
+        }
+}
+
 void runGPU1(KMeansData& ds){
     int N = ds.N;
     int d = ds.d;
@@ -30,18 +109,18 @@ void runGPU1(KMeansData& ds){
 
     // zaalokowanie pamieci na karcie dla danych i wynikow
 
-    // 1 przeliczenie na bajty ile potrzeba miejsca 
-    size_t pointsBytes = static_cast<size_t>(N) * d * sizeof(double);
-    size_t labelsBytes = static_cast<size_t>(N) * sizeof(int);
-    size_t sumsBytes   = static_cast<size_t>(k) * d * sizeof(double);
-    size_t countsBytes = static_cast<size_t>(k) * sizeof(int);
+    // przeliczenie na bajty ile potrzeba miejsca 
+    size_t pointsBytes = static_cast<size_t>(N) * d * sizeof(double); // ile bajtow zajmuje tablica punktow
+    size_t labelsBytes = static_cast<size_t>(N) * sizeof(int); // ile bajtow zajmuje tablica etykiet
+    size_t sumsBytes   = static_cast<size_t>(k) * d * sizeof(double); // ile bajtow zajmuje tablica centroidow / sum dla kazdej wspolrzednej centroidu
+    size_t countsBytes = static_cast<size_t>(k) * sizeof(int); // ile bajtow zajmuje tablica licznikow dla kazdego centroidu
     
     // stworzenie wskaznikow na dane w pamieci karty
-    double* d_points  = nullptr;
-    int*    d_labels  = nullptr;
-    double* d_sums    = nullptr;
-    int*    d_counts  = nullptr;
-    int*    d_changes = nullptr;
+    double* d_points  = nullptr; // wskaznik na tablice punktow w pamieci VRAM
+    int*    d_labels  = nullptr; // wskaznik na tablice etykiet w pamieci VRAM
+    double* d_sums    = nullptr; // wskaznik na tablice sum dla kazdej wspolrzednej centroidu w pamieci VRAM
+    int*    d_counts  = nullptr; // wskaznik na tablice licznikow dla kazdego centroidu w pamieci VRAM
+    int*    d_changes = nullptr; // wskaznik na licznik ile zmian w pamieci VRAM
     
     // allokujemy dane na karcie - do d_points CPU dostaje wskaznik na zaalokowane miejsce na VRAM 
     CUDA_CHECK(cudaMalloc(&d_points, pointsBytes));
@@ -55,6 +134,62 @@ void runGPU1(KMeansData& ds){
     CUDA_CHECK(cudaMemcpy(d_labels, ds.labels.data(), labelsBytes, cudaMemcpyHostToDevice));
 
     int blockSize = 256; // 8 warpow po 32 watki
-    
+    int numSMs = 0; // ile SM jest na karcie
+    int maxThreadsPerSM = 0; // ile watkow jest na SM 
+    CUDA_CHECK(cudaDeviceGetAttribute(&numSMs, cudaDevAttrMultiProcessorCount, 0));
+    CUDA_CHECK(cudaDeviceGetAttribute(&maxThreadsPerSM, cudaDevAttrMaxThreadsPerMultiProcessor, 0));
+
+    // Dokladnie tyle blokow, zeby zapelnic 100% aktywnych watkow na calej karcie
+    int numBlocks = (numSMs * maxThreadsPerSM) / blockSize;
+
+    // Zabezpieczenie dla malych plikow testowych kiedy liczba punktow < liczba dostepnych watkow (nie tworzymy pustych blokow)
+    int maxBlocks = (N + blockSize - 1) / blockSize;
+    if (numBlocks > maxBlocks) numBlocks = maxBlocks; 
+
+    // Male bufory po stronie CPU na wyniki z kazdej iteracji
+    vector<double> c_sums(static_cast<size_t>(k) * d);
+    vector<int> c_counts(static_cast<size_t>(k));
+    int c_changes = 0;
+
+    for (int iter = 0; iter < 100; ++iter){
+        // wysylamy obecne centroidy do pamieci stalej karty (widocznej dla kernela)
+        CUDA_CHECK(cudaMemcpyToSymbol(c_centroids, ds.centroids.data(), sumsBytes));
+        
+        // Zerujemy sumy, liczniki i zmiany tablic/ zmiennych znajdujacych sie w VRAM
+        CUDA_CHECK(cudaMemset(d_sums, 0, sumsBytes));
+        CUDA_CHECK(cudaMemset(d_counts, 0, countsBytes));
+        CUDA_CHECK(cudaMemset(d_changes, 0, sizeof(int)));
+
+        // Odpalamy funkcje na GPU: <<<liczba_blokow, watkow_w_bloku>>>
+        kmeansKernel<<<numBlocks, blockSize>>>(d_points, d_labels, d_sums, d_counts, d_changes, N, d, k);
+        CUDA_CHECK(cudaGetLastError()); // sprawdza, czy kernel w ogole wystartowal
+
+        // Pobieramy wyniki z GPU na CPU (ta funkcja automatycznie czeka na koniec kernela)
+        CUDA_CHECK(cudaMemcpy(c_sums.data(), d_sums, sumsBytes, cudaMemcpyDeviceToHost));
+        CUDA_CHECK(cudaMemcpy(c_counts.data(), d_counts, countsBytes, cudaMemcpyDeviceToHost));
+        CUDA_CHECK(cudaMemcpy(&c_changes, d_changes, sizeof(int), cudaMemcpyDeviceToHost));
+
+        // Liczymy nowe srodki na CPU
+        for (int c = 0; c < k; ++c) {
+            if (c_counts[c] > 0) {
+                for (int dim = 0; dim < d; ++dim) {
+                    ds.centroids[static_cast<size_t>(c) * d + dim] = c_sums[static_cast<size_t>(c) * d + dim] / c_counts[c];
+                }
+            }
+        }
+        // konczymy iteracje, jesli nie bylo zmian w przypisaniu punktow do centroidow
+        if (c_changes == 0) {
+            break;
+        }
+    }
+    // Sciagamy finalne przypisania punktow z GPU na CPU
+    CUDA_CHECK(cudaMemcpy(ds.labels.data(), d_labels, labelsBytes, cudaMemcpyDeviceToHost));
+
+    // Zwalniamy pamiec VRAM 
+    CUDA_CHECK(cudaFree(d_points));
+    CUDA_CHECK(cudaFree(d_labels));
+    CUDA_CHECK(cudaFree(d_sums));
+    CUDA_CHECK(cudaFree(d_counts));
+    CUDA_CHECK(cudaFree(d_changes));
 
 }
