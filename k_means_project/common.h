@@ -38,3 +38,4 @@ bool parseArgs(int argc, char** argv, Config& cfg);
 bool loadData(const Config& cfg, KMeansData& ds);
 bool saveResults(const std::string& filename, const KMeansData& ds);
 void runCPU(KMeansData& ds);
+void runGPU1(KMeansData& ds);
