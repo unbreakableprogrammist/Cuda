@@ -37,3 +37,4 @@ void printUsage(const char* prog_name);
 bool parseArgs(int argc, char** argv, Config& cfg);
 bool loadData(const Config& cfg, KMeansData& ds);
 bool saveResults(const std::string& filename, const KMeansData& ds);
+void runCPU(KMeansData& ds);

@@ -176,3 +176,4 @@ bool saveResults(const std::string& filename, const KMeansData& ds) {
     fclose(f);
     return true;
 }
+

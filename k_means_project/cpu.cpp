@@ -2,12 +2,7 @@
 #include <limits>
 using namespace std;
 
-int main(int argc, char** argv) {
-    Config cfg;
-    KMeansData ds;
-    if (!parseArgs(argc, argv, cfg)) return 1;
-    if (!loadData(cfg, ds)) return 1;
-
+void runCPU(KMeansData& ds) {
     // teraz wlasciwy algorytm k means 
     int ile_zmian = 0;
     // ten wektor bedzie dwu wymiarowy - dla kazdego punktu dla kazdej wspolrzednej bedziemy mieli sume wspolrzednych punktow mu przypisanych
@@ -57,9 +52,4 @@ int main(int argc, char** argv) {
             break; // jesli nie bylo zmian to konczymy iteracje
         }       
     }
-    if (!saveResults(cfg.output_file, ds)) return 1;
-    return 0;
 }
-
-
-
