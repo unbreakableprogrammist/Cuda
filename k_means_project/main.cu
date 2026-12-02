@@ -35,7 +35,10 @@ int main(int argc, char** argv) {
             runGPU1(ds);
             break;
         case Method::gpu2:
-            fprintf(stderr, "Blad: tryb gpu2 nie jest jeszcze zaimplementowany.\n");
+            runGPU2(ds);
+            break;
+        default:
+            fprintf(stderr, "Unknown method\n");
             return 1;
     }
     auto t3 = Clock::now();
