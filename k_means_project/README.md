@@ -134,3 +134,105 @@ Program wypisuje na standardowe wyjście (w czystym formacie tekstowym, z możli
   3. Obliczenia właściwe (z wypisaniem w każdej iteracji jej numeru oraz liczby punktów, które zmieniły przypisanie do klastra)
   4. Transfer wyników GPU $\rightarrow$ CPU
   5. Zapis wyników do pliku tekstowego
+
+---
+
+## 6. Struktura projektu i opis plików źródłowych
+
+```text
+k_means_project/
+├── common.h      # Stałe, struktury danych i deklaracje funkcji
+├── main.cu       # Punkt wejścia programu i orkiestracja faz wykonania
+├── io.cpp        # Walidacja CLI, wczytywanie danych (txt/bin) i zapis wyników
+├── cpu.cpp       # Sekwencyjna implementacja referencyjna na CPU
+├── gpu1.cu       # Równoległa implementacja CUDA (własny kernel + __shared__ + __constant__)
+├── gpu2.cu       # Równoległa implementacja CUDA z wykorzystaniem biblioteki NVIDIA Thrust
+├── Makefile      # Reguły kompilacji rozdzielonej na pliki obiektowe (.o)
+├── dane/         # Przykładowe zbiory testowe (bin/txt), wyniki wzorcowe i log referencyjny
+└── README.md     # Dokumentacja projektu
+```
+
+### Opis poszczególnych plików
+* **`common.h`** — definiuje stałe ze specyfikacji (`MAX_D = 20`, `MAX_K = 20`, `MAX_ITER = 100`), typy wyliczeniowe `DataFormat` (`txt`, `bin`) oraz `Method` (`cpu`, `gpu1`, `gpu2`), struktury `Config` i `KMeansData` (płaski bufor SoA `points`, tablica `centroids`, wektor etykiet `labels`) oraz deklaracje funkcji współdzielonych między modułami.
+* **`main.cu`** — uruchamia walidację parametrów wywołania (`parseArgs`), wypisuje wybrany algorytm, steruje kolejnymi fazami (wczytanie danych, uruchomienie `runCPU`/`runGPU1`/`runGPU2`, zapis wyników) oraz raportuje czasy faz I/O i całkowity czas wykonania programu.
+* **`io.cpp`** — realizuje obsługę błędnych argumentów linii poleceń (`parseArgs`, `printUsage`), wczytywanie zbiorów tekstowych (`fscanf`) i binarnych (`fread` porcjami po 65 536 punktów) z jednoczesną transpozycją AoS $\rightarrow$ SoA i indeksowaniem w typie `size_t`, inicjalizację centroidów pierwszymi $k$ punktami oraz buforowany (1 MB) zapis pliku wynikowego funkcją `fprintf`.
+* **`cpu.cpp`** — zawiera referencyjną, jednowątkową implementację algorytmu k-means (`runCPU`), wypisującą w każdej iteracji jej numer oraz liczbę zmian przypisań, a po zakończeniu czas fazy obliczeń.
+* **`gpu1.cu`** — zawiera ręcznie napisany kernel CUDA (`kmeansKernel`) oraz funkcję sterującą `runGPU1`: alokację pamięci VRAM i transfer CPU $\rightarrow$ GPU, dopasowanie rozmiaru siatki bloków do liczby SM karty (pętla *grid-stride*), wykorzystanie pamięci stałej `__constant__` na centroidy oraz redukcję blokową w `__shared__` z atomowym zrzutem do pamięci globalnej, aktualizację centroidów po każdej iteracji, transfer GPU $\rightarrow$ CPU oraz kontrolę błędów makrem `CUDA_CHECK`.
+* **`gpu2.cu`** — zawiera implementację `runGPU2` opartą na **NVIDIA Thrust**: przechowuje dane w `thrust::device_vector`, wyznacza przypisania i sumuje liczbę zmian przez `thrust::transform_reduce` na `thrust::counting_iterator` (funktor `AssignPointFunctor` korzystający z `__constant__`), a następnie aktualizuje centroidy bez sortowania danych za pomocą `thrust::count` oraz `thrust::inner_product` (funktor `MaskedCoordFunctor`). Raportuje osobne czasy transferów i obliczeń oraz sprawdza wywołania API CUDA makrem `CUDA_CHECK`.
+* **`Makefile`** — kompiluje moduły źródłowe do oddzielnych plików obiektowych (`.o`) z optymalizacją `-O3 -std=c++17 -arch=native` i łączy je w plik wykonywalny `KMeans` (oraz udostępnia cel `make clean`).
+
+---
+
+## 7. Instrukcja kompilacji, uruchamiania i weryfikacji
+
+### Kompilacja
+```bash
+make clean
+make
+```
+
+### Uruchamianie (format binarny `bin`)
+```bash
+./KMeans bin cpu  dane/points_5mln_4d_5c.dat out_cpu.txt
+./KMeans bin gpu1 dane/points_5mln_4d_5c.dat out_gpu1.txt
+./KMeans bin gpu2 dane/points_5mln_4d_5c.dat out_gpu2.txt
+```
+
+### Uruchamianie (format tekstowy `txt` oraz przekierowanie `stdout` do pliku)
+```bash
+./KMeans txt gpu1 dane/points_5mln_4d_5c.txt out_gpu1_txt.txt > log_gpu1_txt.txt
+./KMeans txt gpu2 dane/points_5mln_4d_5c.txt out_gpu2_txt.txt > log_gpu2_txt.txt
+./KMeans txt cpu  dane/points_5mln_4d_5c.txt out_cpu_txt.txt  > log_cpu_txt.txt
+```
+
+### Weryfikacja poprawności wyników (`diff`)
+Brak wyjścia z poniższych poleceń oznacza pełną zgodność wyników (z pominięciem różnic w białych znakach / końcach linii):
+```bash
+diff -w -q out_cpu.txt  dane/results_5mln_4d_5c.txt
+diff -w -q out_gpu1.txt dane/results_5mln_4d_5c.txt
+diff -w -q out_gpu2.txt dane/results_5mln_4d_5c.txt
+diff -w -q out_cpu.txt  out_gpu1.txt
+diff -w -q out_gpu1.txt out_gpu2.txt
+```
+
+### Testy walidacji argumentów CLI (oczekiwana instrukcja użycia i kod wyjścia `!= 0`)
+```bash
+./KMeans
+./KMeans bin GPU1 dane/points_5mln_4d_5c.dat out_test.txt
+./KMeans BIN gpu1 dane/points_5mln_4d_5c.dat out_test.txt
+./KMeans csv gpu1 dane/points_5mln_4d_5c.dat out_test.txt
+```
+
+### Sprzątanie plików tymczasowych po testach
+```bash
+rm -f out_*.txt log_*.txt
+```
+
+---
+
+## 8. Wyniki testów i porównanie wydajności
+
+### Środowisko testowe *(do uzupełnienia po pomiarach na serwerze GPU)*
+* **Zbiór testowy:** `dane/points_5mln_4d_5c.dat` ($N = 5\,000\,000$, $d = 4$, $k = 5$, format `bin`)
+* **CPU:** *(uzupełnić)*
+* **GPU:** *(uzupełnić)*
+* **CUDA / kompilator:** *(uzupełnić, np. wynik `nvcc --version`)*
+
+### Czasy poszczególnych faz — format binarny (`bin`)
+
+| Metoda | Wczytywanie danych [s] | Transfer CPU $\rightarrow$ GPU [s] | Obliczenia [s] | Transfer GPU $\rightarrow$ CPU [s] | Zapis wyników [s] | Czas całkowity [s] | Przyspieszenie (obliczenia vs CPU) |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **`cpu`** | — | n/d | — | n/d | — | — | 1.0x |
+| **`gpu1`** | — | — | — | — | — | — | — |
+| **`gpu2`** | — | — | — | — | — | — | — |
+
+### Czasy wczytywania — porównanie `bin` vs `txt` *(opcjonalnie do uzupełnienia)*
+
+| Format danych | Plik wejściowy | Czas wczytywania [s] |
+| :--- | :--- | :---: |
+| **`bin`** | `dane/points_5mln_4d_5c.dat` | — |
+| **`txt`** | `dane/points_5mln_4d_5c.txt` | — |
+
+### Wnioski z porównania metod *(do uzupełnienia po pomiarach)*
+* *(Miejsce na porównanie czasów `cpu` vs `gpu1` vs `gpu2`, narzutu transferów PCIe względem obliczeń oraz wpływu pojedynczego przejścia w `gpu1` względem wielokrotnych przebiegów po tablicach w `gpu2`.)*
+

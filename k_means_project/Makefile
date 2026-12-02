@@ -1,14 +1,24 @@
-NVCC = nvcc
-CXXFLAGS = -O3 -std=c++17 -arch=native
-TARGET = KMeans
-SRCS = main.cu io.cpp cpu.cpp gpu1.cu gpu2.cu
+NVCC      = nvcc
+CXXFLAGS  = -O3 -std=c++17 -arch=native
+CPP_FLAGS = -O3 -std=c++17 -Xcompiler -Wall
+TARGET    = KMeans
+
+CU_SRCS   = main.cu gpu1.cu gpu2.cu
+CPP_SRCS  = io.cpp cpu.cpp
+OBJS      = $(CU_SRCS:.cu=.o) $(CPP_SRCS:.cpp=.o)
 
 .PHONY: all clean
 
 all: $(TARGET)
 
-$(TARGET): $(SRCS) common.h
-	$(NVCC) $(CXXFLAGS) $(SRCS) -o $(TARGET)
+$(TARGET): $(OBJS)
+	$(NVCC) $(CXXFLAGS) $(OBJS) -o $(TARGET)
+
+%.o: %.cu common.h
+	$(NVCC) $(CXXFLAGS) -c $< -o $@
+
+%.o: %.cpp common.h
+	$(NVCC) $(CPP_FLAGS) -c $< -o $@
 
 clean:
 	rm -f $(TARGET) test_cpu out_*.txt *.o

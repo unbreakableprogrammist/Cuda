@@ -2,6 +2,7 @@
 
 #include <cuda_runtime.h>
 #include <cfloat>
+#include <chrono>
 #include <cstdio>
 #include <cstdlib>
 #include <vector>
@@ -58,7 +59,7 @@ __global__ void kmeansKernel(const double* __restrict__ points, int* __restrict_
             for (int c = 0; c < k; ++c) {
                 double dist = 0.0;
                 for (int dim = 0; dim < d; ++dim) {
-                    double diff = points[static_cast<size_t>(dim) * N + i] - c_centroids[static_cast<size_t>(c) * d + dim];
+                    double diff = points[static_cast<size_t>(dim) * N + static_cast<size_t>(i)] - c_centroids[static_cast<size_t>(c) * d + dim];
                     dist += diff * diff;
                 }
                 if (dist < minDist) {
@@ -68,15 +69,15 @@ __global__ void kmeansKernel(const double* __restrict__ points, int* __restrict_
             }
 
             // zapisanie najlepszego centroidu dla tego punktu
-            if (bestCluster != labels[i]) {
+            if (bestCluster != labels[static_cast<size_t>(i)]) {
                 local_changes += 1;
-                labels[i] = bestCluster;
+                labels[static_cast<size_t>(i)] = bestCluster;
             }
 
             // dodanie punktu do lokalnych sum bloku
             atomicAdd(&s_counts[bestCluster], 1);
             for (int dim = 0; dim < d; ++dim) {
-                atomicAdd(&s_sums[static_cast<size_t>(bestCluster) * d + dim], points[static_cast<size_t>(dim) * N + i]);
+                atomicAdd(&s_sums[static_cast<size_t>(bestCluster) * d + dim], points[static_cast<size_t>(dim) * N + static_cast<size_t>(i)]);
             }
         }
         if (local_changes > 0) {
@@ -123,6 +124,10 @@ void runGPU1(KMeansData& ds){
     int*    d_changes = nullptr; // wskaznik na licznik ile zmian w pamieci VRAM
     
     // allokujemy dane na karcie - do d_points CPU dostaje wskaznik na zaalokowane miejsce na VRAM 
+    printf("Copying data CPU -> GPU (gpu1) ...\n");
+    fflush(stdout);
+    auto t_h2d_start = std::chrono::steady_clock::now();
+
     CUDA_CHECK(cudaMalloc(&d_points, pointsBytes));
     CUDA_CHECK(cudaMalloc(&d_labels, labelsBytes));
     CUDA_CHECK(cudaMalloc(&d_sums, sumsBytes));
@@ -132,6 +137,11 @@ void runGPU1(KMeansData& ds){
     // przekopiowanie naszej tabeli points i labels (przypisanie wstepne do centroidow) z CPU do VRAM
     CUDA_CHECK(cudaMemcpy(d_points, ds.points.data(), pointsBytes, cudaMemcpyHostToDevice));
     CUDA_CHECK(cudaMemcpy(d_labels, ds.labels.data(), labelsBytes, cudaMemcpyHostToDevice));
+    CUDA_CHECK(cudaDeviceSynchronize());
+
+    auto t_h2d_end = std::chrono::steady_clock::now();
+    printf("Transfer CPU -> GPU completed, time: %.3f s\n\n",
+           std::chrono::duration<double>(t_h2d_end - t_h2d_start).count());
 
     int blockSize = 256; // 8 warpow po 32 watki
     int numSMs = 0; // ile SM jest na karcie
@@ -150,6 +160,10 @@ void runGPU1(KMeansData& ds){
     vector<double> c_sums(static_cast<size_t>(k) * d);
     vector<int> c_counts(static_cast<size_t>(k));
     int c_changes = 0;
+
+    printf("Computing on GPU (gpu1) ...\n");
+    fflush(stdout);
+    auto t_comp_start = std::chrono::steady_clock::now();
 
     for (int iter = 0; iter < 100; ++iter){
         // wysylamy obecne centroidy do pamieci stalej karty (widocznej dla kernela)
@@ -177,13 +191,27 @@ void runGPU1(KMeansData& ds){
                 }
             }
         }
+        printf("  iteration: %3d,  changes: %8d\n", iter, c_changes);
+        fflush(stdout);
         // konczymy iteracje, jesli nie bylo zmian w przypisaniu punktow do centroidow
         if (c_changes == 0) {
             break;
         }
     }
+    CUDA_CHECK(cudaDeviceSynchronize());
+    auto t_comp_end = std::chrono::steady_clock::now();
+    printf("Computation completed, time: %.3f s\n\n",
+           std::chrono::duration<double>(t_comp_end - t_comp_start).count());
+
     // Sciagamy finalne przypisania punktow z GPU na CPU
+    printf("Copying results GPU -> CPU (gpu1) ...\n");
+    fflush(stdout);
+    auto t_d2h_start = std::chrono::steady_clock::now();
     CUDA_CHECK(cudaMemcpy(ds.labels.data(), d_labels, labelsBytes, cudaMemcpyDeviceToHost));
+    CUDA_CHECK(cudaDeviceSynchronize());
+    auto t_d2h_end = std::chrono::steady_clock::now();
+    printf("Transfer GPU -> CPU completed, time: %.3f s\n\n",
+           std::chrono::duration<double>(t_d2h_end - t_d2h_start).count());
 
     // Zwalniamy pamiec VRAM 
     CUDA_CHECK(cudaFree(d_points));

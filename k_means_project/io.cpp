@@ -18,9 +18,10 @@ void printUsage(const char* prog_name) {
 
 // sparsuj wejscie i wypelnij strukture Config, zwraca true jesli wszystko ok, false jesli blad
 bool parseArgs(int argc, char** argv, Config& cfg) {
+    const char* prog_name = (argc > 0 && argv[0]) ? argv[0] : "KMeans";
     if (argc != 5) {
         fprintf(stderr, "Blad: niepoprawna liczba argumentow (podano %d, wymagane 4).\n\n", argc - 1);
-        printUsage(argv[0]);
+        printUsage(prog_name);
         return false;
     }
     if (strcmp(argv[1], "txt") == 0) {
@@ -29,7 +30,7 @@ bool parseArgs(int argc, char** argv, Config& cfg) {
         cfg.format = DataFormat::bin;
     } else {
         fprintf(stderr, "Blad: niepoprawny data_format '%s' (dozwolone: txt, bin).\n\n", argv[1]);
-        printUsage(argv[0]);
+        printUsage(prog_name);
         return false;
     }
 
@@ -41,7 +42,12 @@ bool parseArgs(int argc, char** argv, Config& cfg) {
         cfg.method = Method::gpu2;
     } else {
         fprintf(stderr, "Blad: niepoprawna computation_method '%s' (dozwolone: cpu, gpu1, gpu2).\n\n", argv[2]);
-        printUsage(argv[0]);
+        printUsage(prog_name);
+        return false;
+    }
+    if (argv[3][0] == '\0' || argv[4][0] == '\0') {
+        fprintf(stderr, "Blad: sciezki do plikow nie moga byc puste.\n\n");
+        printUsage(prog_name);
         return false;
     }
     cfg.input_file = argv[3];
@@ -88,11 +94,11 @@ bool loadData(const Config& cfg, KMeansData& ds) {
         return false;
     }
 
-    printf("  data format:         %s\n", is_bin ? "binary" : "text");
-    printf("  data type:           double\n");
-    printf("  number of points:    %d\n", ds.N);
-    printf("  number of dimensions:%d\n", ds.d);
-    printf("  number of clusters:  %d\n", ds.k);
+    printf("  data format:          %s\n", is_bin ? "bin (binary)" : "txt (text)");
+    printf("  data type:            double\n");
+    printf("  number of points:     %d\n", ds.N);
+    printf("  number of dimensions: %d\n", ds.d);
+    printf("  number of clusters:   %d\n", ds.k);
 
     // castujemy ds.N do size_t, bo bedziemy go uzywac do alokacji wektorow, bo 50 000 000 punktow * 20 wymiarow = 1 000 000 000, 
     // a int moze miec max 2 147 483 647, wiec size_t jest bezpieczniejszy

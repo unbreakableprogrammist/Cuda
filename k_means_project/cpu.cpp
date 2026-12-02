@@ -1,8 +1,14 @@
 #include "common.h"
+#include <chrono>
+#include <cstdio>
 #include <limits>
 using namespace std;
 
 void runCPU(KMeansData& ds) {
+    printf("Computing on CPU (cpu) ...\n");
+    fflush(stdout);
+    auto t_comp_start = std::chrono::steady_clock::now();
+
     // teraz wlasciwy algorytm k means 
     int ile_zmian = 0;
     // ten wektor bedzie dwu wymiarowy - dla kazdego punktu dla kazdej wspolrzednej bedziemy mieli sume wspolrzednych punktow mu przypisanych
@@ -24,9 +30,9 @@ void runCPU(KMeansData& ds) {
                     closest_centroid = c;
                 }
             }
-            if (ds.labels[i] != closest_centroid) {
+            if (ds.labels[static_cast<size_t>(i)] != closest_centroid) {
                 ile_zmian++;
-                ds.labels[i] = closest_centroid;
+                ds.labels[static_cast<size_t>(i)] = closest_centroid;
             }
             ile[closest_centroid]++;
             for (int dim = 0; dim < ds.d; ++dim) {
@@ -48,8 +54,15 @@ void runCPU(KMeansData& ds) {
                 suma[c][dim] = 0.0;
             }
         }
+        printf("  iteration: %3d,  changes: %8d\n", iter, ile_zmian);
+        fflush(stdout);
         if (ile_zmian == 0) {
             break; // jesli nie bylo zmian to konczymy iteracje
         }       
     }
+
+    auto t_comp_end = std::chrono::steady_clock::now();
+    printf("Computation completed, time: %.3f s\n\n",
+           std::chrono::duration<double>(t_comp_end - t_comp_start).count());
 }
+
