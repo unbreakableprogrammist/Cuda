@@ -25,8 +25,9 @@ __constant__ double c_centroids[MAX_K * MAX_D];
 
 
 
+template <int D>
 __global__ void kmeansKernel(const double* __restrict__ points, int* __restrict__ labels,
-    double* __restrict__ g_sums, int* __restrict__ g_counts, int* __restrict__ g_changes, int N, int d, int k){
+    double* __restrict__ g_sums, int* __restrict__ g_counts, int* __restrict__ g_changes, int N, int k){
         
         // pamiec wpoldzielona dla wszystkich watkow w bloku
         __shared__ double s_sums[MAX_K * MAX_D];
@@ -34,7 +35,7 @@ __global__ void kmeansKernel(const double* __restrict__ points, int* __restrict_
         __shared__ int s_changes;
 
         // zerowanie pamieci wspoldzielonej przed praca
-        for (int j = threadIdx.x; j < k * d; j += blockDim.x) {
+        for (int j = threadIdx.x; j < k * D; j += blockDim.x) {
             s_sums[j] = 0.0;
         }
         if (threadIdx.x < k) {
@@ -54,12 +55,19 @@ __global__ void kmeansKernel(const double* __restrict__ points, int* __restrict_
 
         // petla skacze i bierze nowa pule punktow 
         for (int i = idx; i < N; i += stride) {
+            double pt[D];
+            #pragma unroll
+            for (int dim = 0; dim < D; ++dim) {
+                pt[dim] = points[static_cast<size_t>(dim) * N + static_cast<size_t>(i)];
+            }
+
             double minDist = DBL_MAX; // minimalna odleglosc do najblizszego centroidu
             int bestCluster = 0;      // indeks najblizszego centroidu
             for (int c = 0; c < k; ++c) {
                 double dist = 0.0;
-                for (int dim = 0; dim < d; ++dim) {
-                    double diff = points[static_cast<size_t>(dim) * N + static_cast<size_t>(i)] - c_centroids[static_cast<size_t>(c) * d + dim];
+                #pragma unroll
+                for (int dim = 0; dim < D; ++dim) {
+                    double diff = pt[dim] - c_centroids[static_cast<size_t>(c) * D + dim];
                     dist += diff * diff;
                 }
                 if (dist < minDist) {
@@ -76,8 +84,9 @@ __global__ void kmeansKernel(const double* __restrict__ points, int* __restrict_
 
             // dodanie punktu do lokalnych sum bloku
             atomicAdd(&s_counts[bestCluster], 1);
-            for (int dim = 0; dim < d; ++dim) {
-                atomicAdd(&s_sums[static_cast<size_t>(bestCluster) * d + dim], points[static_cast<size_t>(dim) * N + static_cast<size_t>(i)]);
+            #pragma unroll
+            for (int dim = 0; dim < D; ++dim) {
+                atomicAdd(&s_sums[static_cast<size_t>(bestCluster) * D + dim], pt[dim]);
             }
         }
         if (local_changes > 0) {
@@ -88,7 +97,7 @@ __global__ void kmeansKernel(const double* __restrict__ points, int* __restrict_
 
         // zrzut wynikow bloku do pamieci globalnej 
         // j ty watek w bloku przerzuca j-ty element sumy do pamieci globalnej
-        for (int j = threadIdx.x; j < k * d; j += blockDim.x) {
+        for (int j = threadIdx.x; j < k * D; j += blockDim.x) {
             if (s_sums[j] != 0.0) {
                 atomicAdd(&g_sums[j], s_sums[j]);
             }
@@ -102,6 +111,27 @@ __global__ void kmeansKernel(const double* __restrict__ points, int* __restrict_
             atomicAdd(g_changes, s_changes);
         }
 }
+
+template <int D>
+struct KernelLauncher {
+    static void run(int runtime_d, int numBlocks, int blockSize,
+                    const double* d_points, int* d_labels,
+                    double* d_sums, int* d_counts, int* d_changes,
+                    int N, int k) {
+        if (runtime_d == D) {
+            kmeansKernel<D><<<numBlocks, blockSize>>>(
+                d_points, d_labels, d_sums, d_counts, d_changes, N, k);
+        } else {
+            KernelLauncher<D - 1>::run(runtime_d, numBlocks, blockSize,
+                d_points, d_labels, d_sums, d_counts, d_changes, N, k);
+        }
+    }
+};
+
+template <>
+struct KernelLauncher<0> {
+    static void run(int, int, int, const double*, int*, double*, int*, int*, int, int) {}
+};
 
 void runGPU1(KMeansData& ds){
     int N = ds.N;
@@ -175,7 +205,7 @@ void runGPU1(KMeansData& ds){
         CUDA_CHECK(cudaMemset(d_changes, 0, sizeof(int)));
 
         // Odpalamy funkcje na GPU: <<<liczba_blokow, watkow_w_bloku>>>
-        kmeansKernel<<<numBlocks, blockSize>>>(d_points, d_labels, d_sums, d_counts, d_changes, N, d, k);
+        KernelLauncher<MAX_D>::run(d, numBlocks, blockSize, d_points, d_labels, d_sums, d_counts, d_changes, N, k);
         CUDA_CHECK(cudaGetLastError()); // sprawdza, czy kernel w ogole wystartowal
 
         // Pobieramy wyniki z GPU na CPU (ta funkcja automatycznie czeka na koniec kernela)
