@@ -207,32 +207,41 @@ diff -w -q out_gpu1.txt out_gpu2.txt
 ```bash
 rm -f out_*.txt log_*.txt
 ```
-
----
-
+-----
 ## 8. Wyniki testów i porównanie wydajności
 
-### Środowisko testowe *(do uzupełnienia po pomiarach na serwerze GPU)*
-* **Zbiór testowy:** `dane/points_5mln_4d_5c.dat` ($N = 5\,000\,000$, $d = 4$, $k = 5$, format `bin`)
-* **CPU:** *(uzupełnić)*
-* **GPU:** *(uzupełnić)*
-* **CUDA / kompilator:** *(uzupełnić, np. wynik `nvcc --version`)*
+### Środowisko testowe
+* **Serwer:** `gpunode3`
+* **GPU:** NVIDIA Tesla T4 (15360 MiB VRAM)
+* **CPU:** Intel(R) Xeon(R) CPU E5649 @ 2.53 GHz
+* **Weryfikacja poprawności:**
+  * dla zbioru bazowego (`5 000 000` punktów, `d = 4`, `k = 5`, zbieżność po 44 iteracjach `0..43`) wszystkie warianty (`cpu`, `gpu1`, `gpu2` dla `bin` oraz `gpu1` dla `txt`) dały identyczny przebieg liczby zmian oraz pusty wynik `diff -w -q` względem pliku wzorcowego `dane/results_5mln_4d_5c.txt`,
+  * dla testu obciążeniowego (`2 000 000` punktów, `d = 20`, `k = 20`, limit 100 iteracji `0..99`) warianty `gpu1` i `gpu2` uzyskały identyczne wyniki (`diff -w -q` pusty),
+  * błędne wywołania CLI (brak argumentów, wielkie litery `GPU1`, zły format `csv`, brak pliku wejściowego) kończą się komunikatem błędu i kodem wyjścia `1`.
 
-### Czasy poszczególnych faz — format binarny (`bin`)
+### 1. Zbiór bazowy: `points_5mln_4d_5c.dat` (`N = 5 000 000`, `d = 4`, `k = 5`, format `bin`)
 
-| Metoda | Wczytywanie danych [s] | Transfer CPU $\rightarrow$ GPU [s] | Obliczenia [s] | Transfer GPU $\rightarrow$ CPU [s] | Zapis wyników [s] | Czas całkowity [s] | Przyspieszenie (obliczenia vs CPU) |
+| Metoda | Wczytanie [s] | Transfer CPU→GPU [s] | Obliczenia [s] | Transfer GPU→CPU [s] | Zapis [s] | Czas całkowity [s] | Przyspieszenie obliczeń vs CPU | Przyspieszenie całkowite vs CPU |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **cpu** | 0.163 | — | 9.846 | — | 0.780 | 10.789 | 1.00× | 1.00× |
+| **gpu1** | 0.165 | 0.467 | **0.341** | 0.005 | 0.891 | **1.873** | **28.87×** | **5.76×** |
+| **gpu2** | 0.164 | 0.402 | 0.698 | 0.006 | 0.784 | 2.054 | 14.11× | 5.25× |
+
+### 2. Porównanie formatów wejściowych (`bin` vs `txt` dla `gpu1`, `N = 5 000 000`, `d = 4`, `k = 5`)
+
+| Format | Wczytanie [s] | Transfer CPU→GPU [s] | Obliczenia [s] | Transfer GPU→CPU [s] | Zapis [s] | Czas całkowity [s] |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| **bin** | **0.165** | 0.467 | 0.341 | 0.005 | 0.891 | **1.873** |
+| **txt** | 8.341 | 0.468 | 0.350 | 0.005 | 0.851 | 10.019 |
+
+### 3. Test maksymalnych wymiarów i liczby klastrów (`N = 2 000 000`, `d = 20`, `k = 20`, 100 iteracji, format `bin`)
+
+| Metoda | Wczytanie [s] | Transfer CPU→GPU [s] | Obliczenia [s] | Transfer GPU→CPU [s] | Zapis [s] | Czas całkowity [s] | Przyspieszenie obliczeń vs `gpu2` |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **`cpu`** | — | n/d | — | n/d | — | — | 1.0x |
-| **`gpu1`** | — | — | — | — | — | — | — |
-| **`gpu2`** | — | — | — | — | — | — | — |
+| **gpu1** | 0.384 | 0.508 | **1.914** | 0.004 | 0.281 | **3.095** | **9.74×** |
+| **gpu2** | 0.394 | 0.370 | 18.646 | 0.004 | 0.275 | 19.689 | 1.00× |
 
-### Czasy wczytywania — porównanie `bin` vs `txt` *(opcjonalnie do uzupełnienia)*
-
-| Format danych | Plik wejściowy | Czas wczytywania [s] |
-| :--- | :--- | :---: |
-| **`bin`** | `dane/points_5mln_4d_5c.dat` | — |
-| **`txt`** | `dane/points_5mln_4d_5c.txt` | — |
-
-### Wnioski z porównania metod *(do uzupełnienia po pomiarach)*
-* *(Miejsce na porównanie czasów `cpu` vs `gpu1` vs `gpu2`, narzutu transferów PCIe względem obliczeń oraz wpływu pojedynczego przejścia w `gpu1` względem wielokrotnych przebiegów po tablicach w `gpu2`.)*
-
+### Wnioski
+* **Porównanie `gpu1` vs `gpu2` (skalowanie względem `d` i `k`):** na zbiorze bazowym (`d = 4, k = 5`) własny kernel CUDA (`gpu1`) z pamięcią `__shared__`, `__constant__`, pętlą *grid-stride* oraz szablonem `template <int D>` (`pt[D]` w rejestrach i `#pragma unroll`) jest **2.05× szybszy od `gpu2`** (`0.341 s` vs `0.698 s`) i **28.87× szybszy od `cpu`**. Przy maksymalnych parametrach (`d = 20, k = 20`) przewaga `gpu1` rośnie aż do **9.74×** (`1.914 s` vs `18.646 s`). Wynika to z tego, że `gpu1` czyta punkty z VRAM raz na iterację, podczas gdy `gpu2` (Thrust) wykonuje w każdej iteracji `k` wywołań `thrust::count` oraz `k * d` wywołań `thrust::inner_product` (dla `d = 20, k = 20` daje to 420 osobnych przejść przez pamięć w jednej iteracji).
+* **Wpływ operacji I/O i transferów:** dla `gpu1` na zbiorze bazowym same obliczenia (`0.341 s`) stanowią mniej niż 20% całkowitego czasu wykonania (`1.873 s`). Głównym kosztem staje się tekstowy zapis 5 mln etykiet (`~0.78–0.89 s`) oraz jednorazowy transfer `CPU → GPU` wraz z inicjalizacją kontekstu CUDA (`~0.40–0.47 s`).
+* **Format `bin` vs `txt`:** odczyt binarny (`0.165 s`) jest ponad **50× szybszy** niż parsowanie pliku tekstowego (`8.341 s`), przy praktycznie identycznym czasie obliczeń na GPU (`0.341 s` vs `0.350 s`).
