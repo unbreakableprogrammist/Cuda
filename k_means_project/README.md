@@ -216,8 +216,8 @@ rm -f out_*.txt log_*.txt
 * **CPU:** Intel(R) Xeon(R) CPU E5649 @ 2.53 GHz
 * **Weryfikacja poprawności:**
   * dla zbioru bazowego (`5 000 000` punktów, `d = 4`, `k = 5`, zbieżność po 44 iteracjach `0..43`) wszystkie warianty (`cpu`, `gpu1`, `gpu2` dla `bin` oraz `gpu1` dla `txt`) dały identyczny przebieg liczby zmian oraz pusty wynik `diff -w -q` względem pliku wzorcowego `dane/results_5mln_4d_5c.txt`,
-  * dla testu obciążeniowego (`2 000 000` punktów, `d = 20`, `k = 20`, limit 100 iteracji `0..99`) warianty `gpu1` i `gpu2` uzyskały identyczne wyniki (`diff -w -q` pusty),
-  * błędne wywołania CLI (brak argumentów, wielkie litery `GPU1`, zły format `csv`, brak pliku wejściowego) kończą się komunikatem błędu i kodem wyjścia `1`.
+  * dla testu maksymalnych wymiarów (`2 000 000` punktów, `d = 20`, `k = 20`, 100 iteracji `0..99`) oraz pełnego testu maksymalnej skali ze specyfikacji (`50 000 000` punktów, `d = 20`, `k = 20`, plik 8 GB, 100 iteracji `0..99`) warianty `gpu1` i `gpu2` uzyskały identyczne wyniki (`diff -w -q` pusty),
+  * błędne wywołania CLI (brak argumentów, wielkie litery `GPU1`, nieobsługiwany format `csv`, brak pliku wejściowego) kończą się komunikatem błędu i kodem wyjścia `1`.
 
 ### 1. Zbiór bazowy: `points_5mln_4d_5c.dat` (`N = 5 000 000`, `d = 4`, `k = 5`, format `bin`)
 
@@ -234,14 +234,51 @@ rm -f out_*.txt log_*.txt
 | **bin** | **0.165** | 0.467 | 0.341 | 0.005 | 0.891 | **1.873** |
 | **txt** | 8.341 | 0.468 | 0.350 | 0.005 | 0.851 | 10.019 |
 
-### 3. Test maksymalnych wymiarów i liczby klastrów (`N = 2 000 000`, `d = 20`, `k = 20`, 100 iteracji, format `bin`)
+### 3. Test maksymalnych wymiarów i klastrów (`N = 2 000 000`, `d = 20`, `k = 20`, 100 iteracji, format `bin`)
 
 | Metoda | Wczytanie [s] | Transfer CPU→GPU [s] | Obliczenia [s] | Transfer GPU→CPU [s] | Zapis [s] | Czas całkowity [s] | Przyspieszenie obliczeń vs `gpu2` |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | **gpu1** | 0.384 | 0.508 | **1.914** | 0.004 | 0.281 | **3.095** | **9.74×** |
 | **gpu2** | 0.394 | 0.370 | 18.646 | 0.004 | 0.275 | 19.689 | 1.00× |
 
+### 4. Test maksymalnej skali ze specyfikacji (`N = 50 000 000`, `d = 20`, `k = 20`, plik 8 GB, 100 iteracji, format `bin`)
+
+| Metoda | Wczytanie [s] | Transfer CPU→GPU [s] | Obliczenia [s] | Transfer GPU→CPU [s] | Zapis [s] | Czas całkowity [s] | Przyspieszenie obliczeń vs `gpu2` |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **gpu1** | 50.275 | 3.589 | **53.426** | 0.140 | 6.348 | **113.788** | **3.62×** |
+| **gpu2** | 23.839 | 3.889 | 193.410 | 0.119 | 6.959 | 228.224 | 1.00× |
+
 ### Wnioski
-* **Porównanie `gpu1` vs `gpu2` (skalowanie względem `d` i `k`):** na zbiorze bazowym (`d = 4, k = 5`) własny kernel CUDA (`gpu1`) z pamięcią `__shared__`, `__constant__`, pętlą *grid-stride* oraz szablonem `template <int D>` (`pt[D]` w rejestrach i `#pragma unroll`) jest **2.05× szybszy od `gpu2`** (`0.341 s` vs `0.698 s`) i **28.87× szybszy od `cpu`**. Przy maksymalnych parametrach (`d = 20, k = 20`) przewaga `gpu1` rośnie aż do **9.74×** (`1.914 s` vs `18.646 s`). Wynika to z tego, że `gpu1` czyta punkty z VRAM raz na iterację, podczas gdy `gpu2` (Thrust) wykonuje w każdej iteracji `k` wywołań `thrust::count` oraz `k * d` wywołań `thrust::inner_product` (dla `d = 20, k = 20` daje to 420 osobnych przejść przez pamięć w jednej iteracji).
-* **Wpływ operacji I/O i transferów:** dla `gpu1` na zbiorze bazowym same obliczenia (`0.341 s`) stanowią mniej niż 20% całkowitego czasu wykonania (`1.873 s`). Głównym kosztem staje się tekstowy zapis 5 mln etykiet (`~0.78–0.89 s`) oraz jednorazowy transfer `CPU → GPU` wraz z inicjalizacją kontekstu CUDA (`~0.40–0.47 s`).
-* **Format `bin` vs `txt`:** odczyt binarny (`0.165 s`) jest ponad **50× szybszy** niż parsowanie pliku tekstowego (`8.341 s`), przy praktycznie identycznym czasie obliczeń na GPU (`0.341 s` vs `0.350 s`).
+* **Porównanie `gpu1` vs `gpu2`:** własny kernel CUDA (`gpu1`) z pamięcią `__shared__`, `__constant__`, pętlą *grid-stride* oraz szablonem `template <int D>` (`pt[D]` w rejestrach i `#pragma unroll`) jest wyraźnie szybszy od wariantu opartego na Thrust (`gpu2`) w każdym scenariuszu: **2.05×** na zbiorze bazowym (`0.341 s` vs `0.698 s`), **9.74×** przy `2 mln × 20D × 20K` (`1.914 s` vs `18.646 s`) oraz **3.62×** przy maksymalnej skali `50 mln × 20D × 20K` (`53.426 s` vs `193.410 s`). Wynika to z faktu, że `gpu1` odczytuje współrzędne punktów z VRAM raz na iterację, łącząc przypisanie do klastrów z lokalną redukcją w `__shared__`, podczas gdy `gpu2` wykonuje w każdej iteracji `k` wywołań `thrust::count` i `k * d` wywołań `thrust::inner_product` (dla `d = 20, k = 20` daje to 420 osobnych przebiegów po pamięci w jednej iteracji).
+* **Skalowalność do 50 mln punktów (8 GB danych):** oba warianty GPU poprawnie obsługują górne limity specyfikacji (`N = 50 mln`, `d = 20`, `k = 20`) bez przepełnienia indeksów (`size_t`) i bez błędów alokacji VRAM na karcie Tesla T4 (15 GiB). Transfer 8 GB danych przez PCIe zajmuje `~3.6–3.9 s`, a główną zmienną w czasie całkowitym poza obliczeniami jest odczyt dyskowy 8 GB pliku (`50.3 s` przy zimnym buforze vs `23.8 s` przy kolejnym uruchomieniu z cache systemu operacyjnego).
+* **Wpływ operacji I/O i formatu wejściowego:** na zbiorze bazowym dla `gpu1` w trybie `bin` same obliczenia (`0.341 s`) stanowią mniej niż 20% czasu całkowitego (`1.873 s`), a dominuje tekstowy zapis wyników (`~0.8–0.9 s`) i jednorazowy transfer na GPU. Odczyt binarny (`0.165 s`) jest ponad **50× szybszy** niż parsowanie równoważnego pliku tekstowego (`8.341 s`), przy praktycznie identycznym czasie obliczeń na GPU (`0.341 s` vs `0.350 s`).
+
+---
+
+## 9. Uruchamianie testów automatycznych
+
+W katalogu `testy/` znajdują się skrypty bashowe automatyzujące weryfikację poprawności, obsługi błędów oraz wydajności. Wszystkie skrypty należy uruchamiać z głównego katalogu projektu po wcześniejszym skompilowaniu programu (`make -j4`).
+
+Najpierw nadaj skryptom prawa do wykonywania (jednorazowo):
+
+```bash
+chmod +x testy/*.sh
+```
+
+Dostępne testy:
+
+| Skrypt | Zakres testu | Wymagane zasoby |
+| :--- | :--- | :--- |
+| `./testy/test_basic.sh` | Uruchamia `cpu`, `gpu1`, `gpu2` na zbiorze `dane/points_5mln_4d_5c.dat` (`bin`) oraz `gpu1` na `dane/points_5mln_4d_5c.txt` (`txt`) i weryfikuje wyniki przez `diff -w -q` z `dane/results_5mln_4d_5c.txt`. | Standardowe |
+| `./testy/test_cli.sh` | Sprawdza walidację argumentów CLI (brak argumentów, wielkość liter `GPU1`, błędny format `csv`, nieistniejący plik) i poprawny kod wyjścia `1`. | Minimalne |
+| `./testy/test_stress_20d.sh` | Generuje w `/tmp` zbiór `2 mln × 20D × 20K` (~320 MB, 100 iteracji), porównuje `gpu1` z `gpu2` przez `diff -w -q` i usuwa pliki tymczasowe. | ~0.5 GB w `/tmp` |
+| `./testy/test_max_50m.sh` | Generuje w `/tmp` maksymalny zbiór ze specyfikacji `50 mln × 20D × 20K` (8 GB, 100 iteracji), porównuje `gpu1` z `gpu2` przez `diff -w -q` i usuwa pliki tymczasowe. | ≥10 GB w `/tmp`, ≥10 GB RAM i VRAM |
+
+Przykładowe uruchomienie podstawowego pakietu weryfikacyjnego:
+
+```bash
+make -j4
+./testy/test_cli.sh
+./testy/test_basic.sh
+./testy/test_stress_20d.sh
+```

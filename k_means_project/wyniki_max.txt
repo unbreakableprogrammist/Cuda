@@ -1,0 +1,54 @@
+Wygenerowano /tmp/test_50mln_20d_20k.dat (8 GB)
+================ MAX 50M/20D/20K: gpu1 ================
+Algorithm: gpu1
+
+Reading data to CPU ...
+  data format:          bin (binary)
+  data type:            double
+  number of points:     50000000
+  number of dimensions: 20
+  number of clusters:   20
+Data read, time: 94.906 s
+
+Copying data CPU -> GPU (gpu1) ...
+Transfer CPU -> GPU completed, time: 3.518 s
+
+Computing on GPU (gpu1) ...
+  iteration:   0,  changes: 47500000
+  iteration:   1,  changes:        0
+Computation completed, time: 1.083 s
+
+Copying results GPU -> CPU (gpu1) ...
+Transfer GPU -> CPU completed, time: 0.074 s
+
+Saving results to file ...
+Results saved, time: 6.589 s
+
+Total execution time: 106.194 s
+================ MAX 50M/20D/20K: gpu2 ================
+Algorithm: gpu2
+
+Reading data to CPU ...
+  data format:          bin (binary)
+  data type:            double
+  number of points:     50000000
+  number of dimensions: 20
+  number of clusters:   20
+Data read, time: 73.312 s
+
+Copying data CPU -> GPU (gpu2) ...
+Transfer CPU -> GPU completed, time: 3.244 s
+
+Computing on GPU (gpu2) ...
+  iteration:   0,  changes: 47500000
+  iteration:   1,  changes:        0
+Computation completed, time: 2.935 s
+
+Copying results GPU -> CPU (gpu2) ...
+Transfer GPU -> CPU completed, time: 0.057 s
+
+Saving results to file ...
+Results saved, time: 7.118 s
+
+Total execution time: 86.675 s
+DIFF 50M/20D/20K (gpu1 vs gpu2): OK

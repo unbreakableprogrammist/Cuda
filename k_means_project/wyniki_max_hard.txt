@@ -1,0 +1,250 @@
+Wygenerowano /tmp/test_50mln_hard.dat (8 GB)
+================ MAX HARD 50M/20D/20K: gpu1 ================
+Algorithm: gpu1
+
+Reading data to CPU ...
+  data format:          bin (binary)
+  data type:            double
+  number of points:     50000000
+  number of dimensions: 20
+  number of clusters:   20
+Data read, time: 50.275 s
+
+Copying data CPU -> GPU (gpu1) ...
+Transfer CPU -> GPU completed, time: 3.589 s
+
+Computing on GPU (gpu1) ...
+  iteration:   0,  changes: 47740091
+  iteration:   1,  changes: 10292524
+  iteration:   2,  changes:  3065645
+  iteration:   3,  changes:  1835342
+  iteration:   4,  changes:  1443919
+  iteration:   5,  changes:  1198547
+  iteration:   6,  changes:  1011175
+  iteration:   7,  changes:   875333
+  iteration:   8,  changes:   782448
+  iteration:   9,  changes:   716929
+  iteration:  10,  changes:   668713
+  iteration:  11,  changes:   625724
+  iteration:  12,  changes:   573224
+  iteration:  13,  changes:   532065
+  iteration:  14,  changes:   501034
+  iteration:  15,  changes:   485973
+  iteration:  16,  changes:   476481
+  iteration:  17,  changes:   435846
+  iteration:  18,  changes:   379556
+  iteration:  19,  changes:   328347
+  iteration:  20,  changes:   286542
+  iteration:  21,  changes:   252247
+  iteration:  22,  changes:   225799
+  iteration:  23,  changes:   205071
+  iteration:  24,  changes:   187657
+  iteration:  25,  changes:   174802
+  iteration:  26,  changes:   164285
+  iteration:  27,  changes:   156587
+  iteration:  28,  changes:   151039
+  iteration:  29,  changes:   147645
+  iteration:  30,  changes:   146366
+  iteration:  31,  changes:   146117
+  iteration:  32,  changes:   148473
+  iteration:  33,  changes:   153284
+  iteration:  34,  changes:   160576
+  iteration:  35,  changes:   173723
+  iteration:  36,  changes:   191082
+  iteration:  37,  changes:   212219
+  iteration:  38,  changes:   232406
+  iteration:  39,  changes:   243884
+  iteration:  40,  changes:   239721
+  iteration:  41,  changes:   226646
+  iteration:  42,  changes:   212120
+  iteration:  43,  changes:   197678
+  iteration:  44,  changes:   184878
+  iteration:  45,  changes:   174342
+  iteration:  46,  changes:   165307
+  iteration:  47,  changes:   157796
+  iteration:  48,  changes:   152056
+  iteration:  49,  changes:   147281
+  iteration:  50,  changes:   143298
+  iteration:  51,  changes:   140886
+  iteration:  52,  changes:   140018
+  iteration:  53,  changes:   139210
+  iteration:  54,  changes:   138125
+  iteration:  55,  changes:   136885
+  iteration:  56,  changes:   135182
+  iteration:  57,  changes:   134051
+  iteration:  58,  changes:   131702
+  iteration:  59,  changes:   129908
+  iteration:  60,  changes:   127954
+  iteration:  61,  changes:   126595
+  iteration:  62,  changes:   125218
+  iteration:  63,  changes:   125324
+  iteration:  64,  changes:   125676
+  iteration:  65,  changes:   126889
+  iteration:  66,  changes:   127788
+  iteration:  67,  changes:   128446
+  iteration:  68,  changes:   129738
+  iteration:  69,  changes:   131046
+  iteration:  70,  changes:   132062
+  iteration:  71,  changes:   133619
+  iteration:  72,  changes:   137017
+  iteration:  73,  changes:   142200
+  iteration:  74,  changes:   147664
+  iteration:  75,  changes:   155835
+  iteration:  76,  changes:   166012
+  iteration:  77,  changes:   178544
+  iteration:  78,  changes:   189530
+  iteration:  79,  changes:   196624
+  iteration:  80,  changes:   197943
+  iteration:  81,  changes:   193845
+  iteration:  82,  changes:   185737
+  iteration:  83,  changes:   176347
+  iteration:  84,  changes:   165896
+  iteration:  85,  changes:   156148
+  iteration:  86,  changes:   148436
+  iteration:  87,  changes:   142117
+  iteration:  88,  changes:   136334
+  iteration:  89,  changes:   131861
+  iteration:  90,  changes:   129222
+  iteration:  91,  changes:   126818
+  iteration:  92,  changes:   124924
+  iteration:  93,  changes:   122707
+  iteration:  94,  changes:   121043
+  iteration:  95,  changes:   118803
+  iteration:  96,  changes:   117167
+  iteration:  97,  changes:   115810
+  iteration:  98,  changes:   115573
+  iteration:  99,  changes:   115653
+Computation completed, time: 53.426 s
+
+Copying results GPU -> CPU (gpu1) ...
+Transfer GPU -> CPU completed, time: 0.140 s
+
+Saving results to file ...
+Results saved, time: 6.348 s
+
+Total execution time: 113.788 s
+================ MAX HARD 50M/20D/20K: gpu2 ================
+Algorithm: gpu2
+
+Reading data to CPU ...
+  data format:          bin (binary)
+  data type:            double
+  number of points:     50000000
+  number of dimensions: 20
+  number of clusters:   20
+Data read, time: 23.839 s
+
+Copying data CPU -> GPU (gpu2) ...
+Transfer CPU -> GPU completed, time: 3.889 s
+
+Computing on GPU (gpu2) ...
+  iteration:   0,  changes: 47740091
+  iteration:   1,  changes: 10292524
+  iteration:   2,  changes:  3065645
+  iteration:   3,  changes:  1835342
+  iteration:   4,  changes:  1443919
+  iteration:   5,  changes:  1198547
+  iteration:   6,  changes:  1011175
+  iteration:   7,  changes:   875333
+  iteration:   8,  changes:   782448
+  iteration:   9,  changes:   716929
+  iteration:  10,  changes:   668713
+  iteration:  11,  changes:   625724
+  iteration:  12,  changes:   573224
+  iteration:  13,  changes:   532065
+  iteration:  14,  changes:   501034
+  iteration:  15,  changes:   485973
+  iteration:  16,  changes:   476481
+  iteration:  17,  changes:   435846
+  iteration:  18,  changes:   379556
+  iteration:  19,  changes:   328347
+  iteration:  20,  changes:   286542
+  iteration:  21,  changes:   252247
+  iteration:  22,  changes:   225799
+  iteration:  23,  changes:   205071
+  iteration:  24,  changes:   187657
+  iteration:  25,  changes:   174802
+  iteration:  26,  changes:   164285
+  iteration:  27,  changes:   156587
+  iteration:  28,  changes:   151039
+  iteration:  29,  changes:   147645
+  iteration:  30,  changes:   146366
+  iteration:  31,  changes:   146117
+  iteration:  32,  changes:   148473
+  iteration:  33,  changes:   153284
+  iteration:  34,  changes:   160576
+  iteration:  35,  changes:   173723
+  iteration:  36,  changes:   191082
+  iteration:  37,  changes:   212219
+  iteration:  38,  changes:   232406
+  iteration:  39,  changes:   243884
+  iteration:  40,  changes:   239721
+  iteration:  41,  changes:   226646
+  iteration:  42,  changes:   212120
+  iteration:  43,  changes:   197678
+  iteration:  44,  changes:   184878
+  iteration:  45,  changes:   174342
+  iteration:  46,  changes:   165307
+  iteration:  47,  changes:   157796
+  iteration:  48,  changes:   152056
+  iteration:  49,  changes:   147281
+  iteration:  50,  changes:   143298
+  iteration:  51,  changes:   140886
+  iteration:  52,  changes:   140018
+  iteration:  53,  changes:   139210
+  iteration:  54,  changes:   138125
+  iteration:  55,  changes:   136885
+  iteration:  56,  changes:   135182
+  iteration:  57,  changes:   134051
+  iteration:  58,  changes:   131702
+  iteration:  59,  changes:   129908
+  iteration:  60,  changes:   127954
+  iteration:  61,  changes:   126595
+  iteration:  62,  changes:   125218
+  iteration:  63,  changes:   125324
+  iteration:  64,  changes:   125676
+  iteration:  65,  changes:   126889
+  iteration:  66,  changes:   127788
+  iteration:  67,  changes:   128446
+  iteration:  68,  changes:   129738
+  iteration:  69,  changes:   131046
+  iteration:  70,  changes:   132062
+  iteration:  71,  changes:   133619
+  iteration:  72,  changes:   137017
+  iteration:  73,  changes:   142200
+  iteration:  74,  changes:   147664
+  iteration:  75,  changes:   155835
+  iteration:  76,  changes:   166012
+  iteration:  77,  changes:   178544
+  iteration:  78,  changes:   189530
+  iteration:  79,  changes:   196624
+  iteration:  80,  changes:   197943
+  iteration:  81,  changes:   193845
+  iteration:  82,  changes:   185737
+  iteration:  83,  changes:   176347
+  iteration:  84,  changes:   165896
+  iteration:  85,  changes:   156148
+  iteration:  86,  changes:   148436
+  iteration:  87,  changes:   142117
+  iteration:  88,  changes:   136334
+  iteration:  89,  changes:   131861
+  iteration:  90,  changes:   129222
+  iteration:  91,  changes:   126818
+  iteration:  92,  changes:   124924
+  iteration:  93,  changes:   122707
+  iteration:  94,  changes:   121043
+  iteration:  95,  changes:   118803
+  iteration:  96,  changes:   117167
+  iteration:  97,  changes:   115810
+  iteration:  98,  changes:   115573
+  iteration:  99,  changes:   115653
+Computation completed, time: 193.410 s
+
+Copying results GPU -> CPU (gpu2) ...
+Transfer GPU -> CPU completed, time: 0.119 s
+
+Saving results to file ...
+Results saved, time: 6.959 s
+
+Total execution time: 228.224 s
+DIFF 50M HARD (gpu1 vs gpu2): OK
