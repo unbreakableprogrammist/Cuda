@@ -109,10 +109,12 @@ void runGPU2(KMeansData& ds) {
         if (changes == 0) break;
 
         for (int c = 0; c < k; ++c) {
+            // zliczenie ile razy klaster c pojawia się w tablicy d_labels, czyli ile punktów należy do klastra c
             int count = static_cast<int>(thrust::count(d_labels.begin(), d_labels.end(), c));
             if (count == 0) continue;
 
             for (int dim = 0; dim < d; ++dim) {
+                // wskazuje na poczatek nowych wspolrzednych dla danego wymiaru dim, czyli wskazuje na poczatek kolumny w tablicy SoA
                 auto dim_begin = d_points.begin() + static_cast<size_t>(dim) * static_cast<size_t>(N);
                 double sum = thrust::inner_product(
                     d_labels.begin(),
