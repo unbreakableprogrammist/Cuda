@@ -269,7 +269,6 @@ Dostępne testy:
 
 | Skrypt | Zakres testu | Wymagane zasoby |
 | :--- | :--- | :--- |
-| `./testy/test_basic.sh` | Uruchamia `cpu`, `gpu1`, `gpu2` na zbiorze `dane/points_5mln_4d_5c.dat` (`bin`) oraz `gpu1` na `dane/points_5mln_4d_5c.txt` (`txt`) i weryfikuje wyniki przez `diff -w -q` z `dane/results_5mln_4d_5c.txt`. | Standardowe |
 | `./testy/test_cli.sh` | Sprawdza walidację argumentów CLI (brak argumentów, wielkość liter `GPU1`, błędny format `csv`, nieistniejący plik) i poprawny kod wyjścia `1`. | Minimalne |
 | `./testy/test_stress_20d.sh` | Generuje w `/tmp` zbiór `2 mln × 20D × 20K` (~320 MB, 100 iteracji), porównuje `gpu1` z `gpu2` przez `diff -w -q` i usuwa pliki tymczasowe. | ~0.5 GB w `/tmp` |
 | `./testy/test_max_50m.sh` | Generuje w `/tmp` maksymalny zbiór ze specyfikacji `50 mln × 20D × 20K` (8 GB, 100 iteracji), porównuje `gpu1` z `gpu2` przez `diff -w -q` i usuwa pliki tymczasowe. | ≥10 GB w `/tmp`, ≥10 GB RAM i VRAM |
@@ -279,6 +278,5 @@ Przykładowe uruchomienie podstawowego pakietu weryfikacyjnego:
 ```bash
 make -j4
 ./testy/test_cli.sh
-./testy/test_basic.sh
 ./testy/test_stress_20d.sh
 ```
